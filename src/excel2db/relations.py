@@ -1,4 +1,4 @@
-﻿import sys
+import sys
 from pandas.api import types as t
 from loader import load_excel
 
@@ -45,7 +45,7 @@ def find_foreign_keys(tables, primary_keys):
             matches = []
             for ref_name, ref_df in tables.items():
                 ref_pk = primary_keys.get(ref_name)
-                if ref_name == name or ref_pk is None:
+                if ref_name == name or ref_pk is None or isinstance(ref_pk, tuple):
                     continue
                 if values.isin(ref_df[ref_pk]).all():
                     matches.append((name_matches(column, ref_name), ref_name, ref_pk))
@@ -57,9 +57,34 @@ def find_foreign_keys(tables, primary_keys):
     return relations
 
 
+def find_junction_keys(tables, primary_keys, relations):
+    """A table with no key whose foreign keys together are unique is a
+    many-to-many link table (e.g. student_courses). Its key is those columns."""
+    for name, df in tables.items():
+        if primary_keys[name] is not None:
+            continue
+        columns = [col for table, col, *_ in relations if table == name]
+        if len(columns) >= 2 and df[columns].notna().all().all() \
+                and not df.duplicated(subset=columns).any():
+            primary_keys[name] = tuple(columns)
+
+
 def detect(tables):
     primary_keys = {name: find_primary_key(name, df) for name, df in tables.items()}
-    return primary_keys, find_foreign_keys(tables, primary_keys)
+    relations = find_foreign_keys(tables, primary_keys)
+    find_junction_keys(tables, primary_keys, relations)
+    return primary_keys, relations
+
+
+def many_to_many(primary_keys, relations):
+    """Return (left, right, via) for every link table."""
+    result = []
+    for name, pk in primary_keys.items():
+        if isinstance(pk, tuple):
+            refs = [ref for table, col, ref, *_ in relations if table == name and col in pk]
+            if len(refs) == 2:
+                result.append((refs[0], refs[1], name))
+    return result
 
 
 if __name__ == "__main__":
@@ -67,7 +92,9 @@ if __name__ == "__main__":
     pks, fks = detect(load_excel(path))
     print("Primary keys:")
     for table, pk in pks.items():
-        print(f"  {table}.{pk}")
+        print(f"  {table}: {', '.join(pk) if isinstance(pk, tuple) else pk}")
     print("Relationships:")
     for table, column, ref_table, ref_column, kind in fks:
         print(f"  {table}.{column} -> {ref_table}.{ref_column} ({kind})")
+    for left, right, via in many_to_many(pks, fks):
+        print(f"  {left} <-> {right} (many-to-many via {via})")
