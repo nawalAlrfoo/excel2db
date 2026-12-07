@@ -24,7 +24,7 @@ CREATE TABLE `student_courses` (
 CREATE TABLE `order` (
     `id` INTEGER NOT NULL,
     `student_id` INTEGER,
-    `total` DECIMAL(10, 2) NOT NULL,
+    `total` DECIMAL(8, 3) NOT NULL,
     `date` DATE NOT NULL,
     PRIMARY KEY (`id`),
     FOREIGN KEY (`student_id`) REFERENCES `students`(`student_id`)
@@ -51,7 +51,7 @@ INSERT INTO `student_courses` (`student_id`, `course_id`, `grade`) VALUES
     (4, 30, 92.0);
 
 INSERT INTO `order` (`id`, `student_id`, `total`, `date`) VALUES
-    (1, 1, 5.0, '2026-01-11'),
-    (2, NULL, 7.5, '2026-02-11'),
-    (3, 3, 3.0, '2026-03-11'),
-    (4, 2, 4.0, '2026-04-11');
+    (1, 1, 5.0, '2026-11-01'),
+    (2, NULL, 7.5, '2026-11-02'),
+    (3, 3, 3.0, '2026-11-03'),
+    (4, 2, 4.0, '2026-11-04');

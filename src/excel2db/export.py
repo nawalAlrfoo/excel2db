@@ -2,8 +2,7 @@ import sys
 import numpy as np
 import pandas as pd
 from loader import load_excel
-from schema import sql_type
-from relations import detect
+from review import build_plan, load_plan, plan_path, check_plan
 
 QUOTES = {"mysql": "`", "postgresql": '"', "sqlite": '"'}
 
@@ -16,7 +15,7 @@ def quote(name, dialect):
 
 def table_order(tables, fks):
     """Put referenced tables before the tables that point to them."""
-    needs = {name: {ref for t, _, ref, _, _ in fks if t == name and ref != name} for name in tables}
+    needs = {name: {ref for t, _, ref, _ in fks if t == name and ref != name} for name in tables}
     ordered = []
     while len(ordered) < len(tables):
         ready = [n for n in tables if n not in ordered and needs[n] <= set(ordered)]
@@ -26,18 +25,17 @@ def table_order(tables, fks):
     return ordered
 
 
-def create_table(name, df, pk, fks, dialect):
+def create_table(name, df, info, fks, dialect):
     q = lambda n: quote(n, dialect)
     lines = []
     for column in df.columns:
-        line = f"    {q(column)} {sql_type(df[column])}"
+        line = f"    {q(column)} {info['columns'][column]}"
         if df[column].notna().all():
             line += " NOT NULL"
         lines.append(line)
-    if pk:
-        keys = pk if isinstance(pk, tuple) else (pk,)
-        lines.append(f"    PRIMARY KEY ({', '.join(q(k) for k in keys)})")
-    for table, column, ref_table, ref_column, _ in fks:
+    if info["primary_key"]:
+        lines.append(f"    PRIMARY KEY ({', '.join(q(k) for k in info['primary_key'])})")
+    for table, column, ref_table, ref_column in fks:
         if table == name:
             lines.append(f"    FOREIGN KEY ({q(column)}) REFERENCES {q(ref_table)}({q(ref_column)})")
     end = ") DEFAULT CHARSET=utf8mb4;" if dialect == "mysql" else ");"  # Arabic text
@@ -70,10 +68,12 @@ def insert_rows(name, df, dialect):
     return f"INSERT INTO {quote(name, dialect)} ({columns}) VALUES\n" + ",\n".join(rows) + ";"
 
 
-def to_sql(tables, dialect="mysql"):
-    pks, fks = detect(tables)
+def to_sql(tables, dialect="mysql", plan=None):
+    plan = plan or build_plan(tables)
+    fks = [(r["table"], r["column"], *r["references"].split(".", 1))
+           for r in plan["relationships"]]
     order = table_order(tables, fks)
-    parts = [create_table(n, tables[n], pks[n], fks, dialect) for n in order]
+    parts = [create_table(n, tables[n], plan["tables"][n], fks, dialect) for n in order]
     parts += [insert_rows(n, tables[n], dialect) for n in order if not tables[n].empty]
     return "\n\n".join(parts) + "\n"
 
@@ -82,7 +82,16 @@ if __name__ == "__main__":
     path = sys.argv[1] if len(sys.argv) > 1 else "shop.xlsx"
     out = sys.argv[2] if len(sys.argv) > 2 else "output.sql"
     dialect = sys.argv[3] if len(sys.argv) > 3 else "mysql"
-    sql = to_sql(load_excel(path), dialect)
+    tables = load_excel(path)
+    plan = None
+    if plan_path(path).exists():
+        plan = load_plan(plan_path(path))
+        problems = check_plan(plan, tables)
+        if problems:
+            print("Fix these in " + str(plan_path(path)) + " first:\n  " + "\n  ".join(problems))
+            sys.exit(1)
+        print(f"Using your plan: {plan_path(path)}")
+    sql = to_sql(tables, dialect, plan)
     with open(out, "w", encoding="utf-8") as f:
         f.write(sql)
     print(sql)
