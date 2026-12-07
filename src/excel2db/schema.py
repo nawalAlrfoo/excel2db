@@ -1,6 +1,5 @@
-﻿import sys
 from pandas.api import types as t
-from loader import load_excel
+from .loader import load_excel
 
 
 def sql_type(col):
@@ -29,10 +28,3 @@ def create_table(name, df):
             line += " NOT NULL"
         lines.append(line)
     return f"CREATE TABLE {name} (\n" + ",\n".join(lines) + "\n);"
-
-
-if __name__ == "__main__":
-    path = sys.argv[1] if len(sys.argv) > 1 else "shop.xlsx"
-    for name, df in load_excel(path).items():
-        print(create_table(name, df))
-        print()

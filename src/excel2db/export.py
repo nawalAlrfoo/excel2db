@@ -1,8 +1,8 @@
-import sys
+import sqlite3
 import numpy as np
 import pandas as pd
-from loader import load_excel
-from review import build_plan, load_plan, plan_path, check_plan
+from .loader import load_excel
+from .review import build_plan, load_plan, plan_path, check_plan
 
 QUOTES = {"mysql": "`", "postgresql": '"', "sqlite": '"'}
 
@@ -78,21 +78,9 @@ def to_sql(tables, dialect="mysql", plan=None):
     return "\n\n".join(parts) + "\n"
 
 
-if __name__ == "__main__":
-    path = sys.argv[1] if len(sys.argv) > 1 else "shop.xlsx"
-    out = sys.argv[2] if len(sys.argv) > 2 else "output.sql"
-    dialect = sys.argv[3] if len(sys.argv) > 3 else "mysql"
-    tables = load_excel(path)
-    plan = None
-    if plan_path(path).exists():
-        plan = load_plan(plan_path(path))
-        problems = check_plan(plan, tables)
-        if problems:
-            print("Fix these in " + str(plan_path(path)) + " first:\n  " + "\n  ".join(problems))
-            sys.exit(1)
-        print(f"Using your plan: {plan_path(path)}")
-    sql = to_sql(tables, dialect, plan)
-    with open(out, "w", encoding="utf-8") as f:
-        f.write(sql)
-    print(sql)
-    print(f"Saved to {out}")
+def to_sqlite(tables, db_path, plan=None):
+    """Create a ready SQLite database file."""
+    sql = to_sql(tables, "sqlite", plan)
+    with sqlite3.connect(db_path) as conn:
+        conn.execute("PRAGMA foreign_keys = ON")
+        conn.executescript(sql)

@@ -1,5 +1,4 @@
 import re
-import sys
 import pandas as pd
 from pandas.api import types as t
 
@@ -49,10 +48,3 @@ def load_excel(path):
         )
         tables[clean_name(name, f"table_{i}")] = fix_types(df.reset_index(drop=True))
     return tables
-
-
-if __name__ == "__main__":
-    path = sys.argv[1] if len(sys.argv) > 1 else "shop.xlsx"
-    for name, df in load_excel(path).items():
-        print(f"\n== {name} ({len(df)} rows)")
-        print(dict(df.dtypes))

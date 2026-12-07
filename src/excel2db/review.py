@@ -1,11 +1,10 @@
 """Step 1: detect keys/relationships and save them to a plan file
 the developer can read and edit before exporting."""
 import json
-import sys
 from pathlib import Path
-from loader import load_excel
-from schema import sql_type
-from relations import detect
+from .loader import load_excel
+from .schema import sql_type
+from .relations import detect
 
 
 def plan_path(excel_path):
@@ -78,19 +77,3 @@ def print_plan(plan):
     print("Relationships:")
     for rel in plan["relationships"]:
         print(f"  {rel['table']}.{rel['column']} -> {rel['references']} ({rel['kind']})")
-
-
-if __name__ == "__main__":
-    excel = sys.argv[1] if len(sys.argv) > 1 else "shop.xlsx"
-    tables = load_excel(excel)
-    path = plan_path(excel)
-    if path.exists() and "--new" not in sys.argv:
-        plan = load_plan(path)
-        print(f"Checking your edited plan: {path}\n")
-    else:
-        plan = build_plan(tables)
-        save_plan(plan, path)
-        print(f"Plan saved to {path}  (open it, fix anything wrong, then run again)\n")
-    print_plan(plan)
-    problems = check_plan(plan, tables)
-    print("\n" + ("Problems:\n  " + "\n  ".join(problems) if problems else "Plan looks good."))

@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "excel2db"
+version = "0.1.0"
+description = "Turn Excel files into a ready database, with keys and relationships detected for you."
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{ name = "Nawal Alrfoo" }]
+license = "MIT"
+dependencies = ["pandas>=2.0", "openpyxl>=3.1"]
+keywords = ["excel", "sql", "database", "schema", "relationships"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+excel2db = "excel2db.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

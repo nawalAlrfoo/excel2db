@@ -1,6 +1,5 @@
-import sys
 from pandas.api import types as t
-from loader import load_excel
+from .loader import load_excel
 
 
 def find_primary_key(name, df):
@@ -85,16 +84,3 @@ def many_to_many(primary_keys, relations):
             if len(refs) == 2:
                 result.append((refs[0], refs[1], name))
     return result
-
-
-if __name__ == "__main__":
-    path = sys.argv[1] if len(sys.argv) > 1 else "shop.xlsx"
-    pks, fks = detect(load_excel(path))
-    print("Primary keys:")
-    for table, pk in pks.items():
-        print(f"  {table}: {', '.join(pk) if isinstance(pk, tuple) else pk}")
-    print("Relationships:")
-    for table, column, ref_table, ref_column, kind in fks:
-        print(f"  {table}.{column} -> {ref_table}.{ref_column} ({kind})")
-    for left, right, via in many_to_many(pks, fks):
-        print(f"  {left} <-> {right} (many-to-many via {via})")
