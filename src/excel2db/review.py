@@ -77,3 +77,9 @@ def print_plan(plan):
     print("Relationships:")
     for rel in plan["relationships"]:
         print(f"  {rel['table']}.{rel['column']} -> {rel['references']} ({rel['kind']})")
+    # a table whose key is made only of foreign keys links two tables: many-to-many
+    for name, info in plan["tables"].items():
+        refs = [r["references"].split(".")[0] for r in plan["relationships"]
+                if r["table"] == name and r["column"] in info["primary_key"]]
+        if len(info["primary_key"]) == 2 and len(refs) == 2:
+            print(f"  {refs[0]} <-> {refs[1]} (many-to-many via {name})")

@@ -3,9 +3,10 @@ import argparse
 import sys
 from pathlib import Path
 from . import __version__
-from .loader import load_excel
+from .loader import load_file as load_excel
 from .review import build_plan, check_plan, load_plan, plan_path, print_plan, save_plan
-from .export import QUOTES, to_sql, to_sqlite
+from .export import DIALECTS, to_sql, to_sqlite
+from .analysis import profile
 
 
 def cmd_review(args):
@@ -48,6 +49,23 @@ def cmd_convert(args):
     return 0
 
 
+def cmd_profile(args):
+    tables = load_excel(args.excel)
+    for name, info in profile(tables).items():
+        print(f"\n{name}  ({info['rows']} rows)")
+        for column, c in info["columns"].items():
+            extra = ""
+            if c["kind"] == "number" and "min" in c:
+                extra = f"min {c['min']}  max {c['max']}  mean {c['mean']}"
+            elif c["kind"] == "date" and "first" in c:
+                extra = f"{c['first']} .. {c['last']}"
+            elif c.get("top"):
+                extra = "top: " + ", ".join(f"{v} ({n})" for v, n in c["top"])
+            missing = f"  missing {c['missing']}" if c["missing"] else ""
+            print(f"  {column:<22} {c['kind']:<7} unique {c['unique']:<5}{missing}  {extra}")
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="excel2db",
@@ -56,22 +74,30 @@ def main(argv=None):
     sub = parser.add_subparsers(dest="command", required=True)
 
     review = sub.add_parser("review", help="detect keys/relationships and save an editable plan")
-    review.add_argument("excel")
+    review.add_argument("excel", help="an .xlsx, .xls, .ods or .csv file, or a folder of them")
     review.add_argument("--new", action="store_true", help="ignore the old plan and detect again")
     review.set_defaults(func=cmd_review)
 
     convert = sub.add_parser("convert", help="write the SQL file (or a SQLite database)")
-    convert.add_argument("excel")
+    convert.add_argument("excel", help="an .xlsx, .xls, .ods or .csv file, or a folder of them")
     convert.add_argument("-o", "--output", help="SQL file name (default: same name as the Excel file)")
-    convert.add_argument("-d", "--dialect", choices=sorted(QUOTES), default="mysql")
+    convert.add_argument("-d", "--dialect", choices=DIALECTS, default="mysql")
     convert.add_argument("--db", help="create a SQLite database file instead of SQL text")
     convert.set_defaults(func=cmd_convert)
+
+    prof = sub.add_parser("profile", help="summary of every column: type, missing values, min/max, top values")
+    prof.add_argument("excel")
+    prof.set_defaults(func=cmd_profile)
+
 
     args = parser.parse_args(argv)
     try:
         sys.exit(args.func(args))
     except FileNotFoundError as e:
-        print(f"File not found: {e.filename}")
+        print(f"File not found: {e.filename or e}")
+        sys.exit(1)
+    except (ValueError, ImportError) as e:
+        print(e)
         sys.exit(1)
 
 

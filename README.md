@@ -24,7 +24,12 @@ excel2db review shop.xlsx
 excel2db convert shop.xlsx                # -> shop.sql (MySQL)
 excel2db convert shop.xlsx -d postgresql -o shop_pg.sql
 excel2db convert shop.xlsx --db shop.db   # -> ready SQLite database
+excel2db convert shop.xlsx -d mssql       # SQL Server (also: mariadb, oracle, sqlite)
+excel2db profile shop.xlsx                # types, empty values, min/max, top values
 ```
+
+Input can be `.xlsx`, `.xlsm`, `.xls`, `.ods` (needs `pip install odfpy`), `.csv`, `.tsv`,
+or a folder of these files. Output can be MySQL, MariaDB, PostgreSQL, SQL Server, Oracle or SQLite.
 
 ## Use it from Python
 
@@ -54,6 +59,22 @@ excel2db.to_sqlite(tables, "shop.db", plan)
 - **Kind**: repeated values -> one-to-many, unique values -> one-to-one.
 
 Detection is a guess, so the plan file lets you confirm or fix it before exporting.
+
+## Web app
+
+A web version lives in [`web/`](web/). It runs the same library in the browser with
+[Pyodide](https://pyodide.org), so the Excel file never leaves your computer.
+English and Arabic, with a language switch.
+
+Run it locally from the repository root:
+
+```bash
+python -m http.server 8000
+# open http://localhost:8000/web/
+```
+
+To publish it, deploy the repository root as a static site (Vercel, Netlify or GitHub Pages).
+No build step is needed; the root `index.html` redirects to `/web/`.
 
 ## Tests
 

@@ -28,7 +28,10 @@ def find_primary_key(name, df):
 def name_matches(column, table):
     """customer_id -> customers / customer"""
     base = column[:-3] if column.endswith("_id") else column
-    return table in (base, base + "s", base + "es")
+    names = {base, base + "s", base + "es"}
+    if base.endswith("y"):
+        names.add(base[:-1] + "ies")          # category -> categories
+    return table in names
 
 
 def find_foreign_keys(tables, primary_keys):

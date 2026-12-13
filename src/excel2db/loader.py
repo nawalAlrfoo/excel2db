@@ -1,4 +1,5 @@
 import re
+from pathlib import Path
 import pandas as pd
 from pandas.api import types as t
 
@@ -32,14 +33,59 @@ def fix_types(df):
         elif not t.is_numeric_dtype(col) and not t.is_datetime64_any_dtype(col):
             text = values.astype(str)
             if text.str.match(DATE_PATTERN).all():
-                parsed = pd.to_datetime(col, errors="coerce", format="mixed", dayfirst=True)
+                # 2026-09-02 is year-month-day; 02/09/2026 is day/month/year (as written in Jordan)
+                year_first = text.str.match(r"^\s*\d{4}[-/.]").all()
+                parsed = pd.to_datetime(col, errors="coerce", format="mixed", dayfirst=not year_first)
                 if parsed.notna().sum() == len(values):
                     df[column] = parsed
     return df
 
 
-def load_excel(path):
-    sheets = pd.read_excel(path, sheet_name=None)
+EXCEL = {".xlsx", ".xlsm", ".xls"}
+TEXT = {".csv", ".tsv", ".txt"}
+SUPPORTED = EXCEL | TEXT | {".ods"}
+
+
+def _read_text(path):
+    """A CSV saved by Excel on Arabic Windows is often cp1256, not UTF-8."""
+    for encoding in ("utf-8-sig", "cp1256"):
+        try:
+            return pd.read_csv(path, sep=None, engine="python", encoding=encoding)
+        except UnicodeDecodeError:
+            continue
+    return pd.read_csv(path, sep=None, engine="python", encoding="latin-1")
+
+
+def _read_sheets(path):
+    """Return {sheet or file name: DataFrame} for one file."""
+    path = Path(path)
+    ext = path.suffix.lower()
+    if ext in EXCEL:
+        return pd.read_excel(path, sheet_name=None)
+    if ext == ".ods":
+        try:
+            return pd.read_excel(path, sheet_name=None, engine="odf")
+        except ImportError as e:
+            raise ImportError("Reading .ods files needs odfpy: pip install odfpy") from e
+    if ext in TEXT:
+        return {path.stem: _read_text(path)}
+    raise ValueError(f"Unsupported file type '{ext}'. Use one of: {', '.join(sorted(SUPPORTED))}")
+
+
+def load_file(path):
+    """Read an Excel/ODS workbook (one table per sheet), a CSV file, or a folder of such files."""
+    path = Path(path)
+    if path.is_dir():
+        files = sorted(f for f in path.iterdir() if f.suffix.lower() in SUPPORTED and not f.name.startswith("~$"))
+        if not files:
+            raise FileNotFoundError(f"No Excel or CSV files in {path}")
+        sheets = {}
+        for f in files:
+            sheets.update(_read_sheets(f))
+    else:
+        if not path.exists():
+            raise FileNotFoundError(2, "No such file", str(path))
+        sheets = _read_sheets(path)
     tables = {}
     for i, (name, df) in enumerate(sheets.items(), start=1):
         df = df.dropna(how="all").dropna(axis=1, how="all")   # empty rows / columns
@@ -48,3 +94,6 @@ def load_excel(path):
         )
         tables[clean_name(name, f"table_{i}")] = fix_types(df.reset_index(drop=True))
     return tables
+
+
+load_excel = load_file  # the original name keeps working
