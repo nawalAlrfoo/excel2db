@@ -124,21 +124,3 @@ def test_plural_with_ies(tmp_path):
         pd.DataFrame({"id": [7, 8, 9], "category_id": [1, 2, 1]}).to_excel(w, sheet_name="products", index=False)
     plan = excel2db.build_plan(excel2db.load_excel(path))
     assert plan["relationships"][0]["references"] == "categories.id"
-
-
-def test_web_loads_every_module_the_package_needs():
-    """The website copies only the files in LIB_FILES into the browser; a missing one breaks the import."""
-    import re
-    from pathlib import Path
-    root = Path(__file__).resolve().parents[1]
-    app = (root / "web" / "app.js").read_text(encoding="utf-8")
-    listed = set(re.findall(r'"(\w+\.py)"', re.search(r"LIB_FILES = \[(.*?)\]", app).group(1)))
-    needed, todo = set(), ["__init__"]
-    while todo:
-        mod = todo.pop()
-        if mod in needed:
-            continue
-        needed.add(mod)
-        src = (root / "src" / "excel2db" / f"{mod}.py").read_text(encoding="utf-8")
-        todo += re.findall(r"^from \.(\w+) import", src, re.M)
-    assert {f"{m}.py" for m in needed} <= listed

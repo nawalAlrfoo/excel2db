@@ -62,19 +62,9 @@ Detection is a guess, so the plan file lets you confirm or fix it before exporti
 
 ## Web app
 
-A web version lives in [`web/`](web/). It runs the same library in the browser with
-[Pyodide](https://pyodide.org), so the Excel file never leaves your computer.
-English and Arabic, with a language switch.
-
-Run it locally from the repository root:
-
-```bash
-python -m http.server 8000
-# open http://localhost:8000/web/
-```
-
-To publish it, deploy the repository root as a static site (Vercel, Netlify or GitHub Pages).
-No build step is needed; the root `index.html` redirects to `/web/`.
+A website for this library lives in its own repository:
+[nawalAlrfoo/excel2db-web](https://github.com/nawalAlrfoo/excel2db-web).
+It runs the library inside the browser, so files never leave the computer.
 
 ## Tests
 
