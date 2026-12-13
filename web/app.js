@@ -97,7 +97,9 @@
     if (typeof loadPyodide !== "function") throw new Error("pyodide missing");
     py = await loadPyodide();
     setStatus("loading_pkgs");
-    await py.loadPackage(["pandas", "openpyxl", "sqlite3"]);
+    await py.loadPackage(["pandas", "sqlite3", "micropip"]);
+    // openpyxl is not built into Pyodide: micropip installs it from PyPI
+    await py.pyimport("micropip").install("openpyxl");
     py.FS.mkdirTree("/lib/excel2db");
     for (const name of LIB_FILES) {
       const res = await fetch(`/src/excel2db/${name}`);
@@ -130,7 +132,6 @@
     if (extra && !loadedExtras.has(extra)) {
       setStatus("need_pkg", { ext });
       try {
-        await py.loadPackage("micropip");
         await py.pyimport("micropip").install(extra);
         loadedExtras.add(extra);
       } catch (e) { console.error(e); setStatus("no_ods", { ext }, true); return; }
