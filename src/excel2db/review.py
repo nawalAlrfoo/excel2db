@@ -62,6 +62,10 @@ def check_plan(plan, tables):
         if ref_table not in tables or ref_column not in tables[ref_table].columns:
             problems.append(f"{rel['references']} does not exist")
             continue
+        # a Foreign Key must point to the whole Primary Key of the other table, or the database rejects it
+        target_key = plan["tables"].get(ref_table, {}).get("primary_key", [])
+        if target_key != [ref_column]:
+            problems.append(f"{table}.{column} points to {rel['references']}, which is not the Primary Key of {ref_table}")
         values = tables[table][column].dropna()
         missing = values[~values.isin(tables[ref_table][ref_column])].unique()
         if len(missing):

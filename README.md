@@ -17,6 +17,8 @@ pip install -e .          # from this folder
 
 ## Use it from the command line
 
+Two example files are in `demo/`: `shop.xlsx` (clean) and `messy.xlsx` (empty rows, mixed dates, odd names).
+
 ```bash
 excel2db review shop.xlsx                 # detect keys + relationships -> shop.plan.json
 # open shop.plan.json, fix anything wrong, then check it again:

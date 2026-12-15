@@ -124,3 +124,12 @@ def test_plural_with_ies(tmp_path):
         pd.DataFrame({"id": [7, 8, 9], "category_id": [1, 2, 1]}).to_excel(w, sheet_name="products", index=False)
     plan = excel2db.build_plan(excel2db.load_excel(path))
     assert plan["relationships"][0]["references"] == "categories.id"
+
+
+def test_check_flags_foreign_key_to_a_column_that_is_not_the_primary_key(shop):
+    tables = excel2db.load_excel(shop)
+    plan = excel2db.build_plan(tables)
+    assert excel2db.check_plan(plan, tables) == []
+    plan["tables"]["customers"]["primary_key"] = []
+    problems = excel2db.check_plan(plan, tables)
+    assert "order.customer_id points to customers.id, which is not the Primary Key of customers" in problems
